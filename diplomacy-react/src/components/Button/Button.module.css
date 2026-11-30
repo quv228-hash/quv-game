@@ -1,0 +1,15 @@
+.button {
+  width: 100%; padding: 7px 6px; margin-bottom: 5px; border: 0; border-radius: 6px;
+  color: white; font-weight: bold; cursor: pointer; transition: background .2s;
+  background: #3498db;
+}
+.button:hover { background: #2980b9; }
+.capture { display: flex; align-items: center; justify-content: center; gap: 8px; background: #596579; }
+.advance { background: #e67e22; }
+.undo { background: #7f8c8d; }
+.compact { flex: 1; padding: 6px 3px; background: #34495e; border: 2px solid transparent; font-size: 13px; }
+.compact:hover { background: #4a5f7a; }
+.button[aria-pressed='true'] { background: #27ae60; border-color: #f1c40f; }
+.button:disabled { opacity: .5; cursor: not-allowed; }
+.advance:disabled { background: #e67e22; }
+.undo:disabled { background: #7f8c8d; }

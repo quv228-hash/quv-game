@@ -1,0 +1,8 @@
+﻿{
+    "editor.unicodeHighlight.allowedLocales":  {
+                                                   "ru":  true
+                                               },
+    "editor.unicodeHighlight.nonBasicASCII":  false,
+    "editor.unicodeHighlight.ambiguousCharacters":  false,
+    "editor.unicodeHighlight.invisibleCharacters":  false
+}

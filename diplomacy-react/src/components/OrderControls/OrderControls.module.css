@@ -1,0 +1,4 @@
+.orders { margin-top: 8px; }
+.row { display: flex; gap: 5px; margin-bottom: 10px; }
+.label, .supportLabel { color: #aeb8c8; margin-bottom: 4px; font-size: 12px; }
+.supportLabel { font-size: 11px; }

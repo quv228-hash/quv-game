@@ -1,0 +1,17 @@
+body {
+  margin: 0;
+  background: #171b24;
+  color: #eef2f8;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+#root {
+  display: flex;
+  gap: 15px;
+  height: 100vh;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+button { font-family: inherit; }
+button:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
