@@ -1,5 +1,7 @@
 # Diplomacy
 
+<img src="diplomacy-react/src/assets/preview.png" alt="preview">
+
 Локальная браузерная игра на React (JSX), Vite и Oxlint. Для запуска нужен Node.js 22.12 или новее.
 
 ```sh
