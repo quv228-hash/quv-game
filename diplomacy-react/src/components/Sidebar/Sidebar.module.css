@@ -15,3 +15,5 @@
 .room { font-size: 12px; color: #aeb8c8; }
 .room ul { padding-left: 18px; margin: 5px 0; }
 .room a { color: #a9d8ff; }
+
+.roomSize { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin: 4px 0; }

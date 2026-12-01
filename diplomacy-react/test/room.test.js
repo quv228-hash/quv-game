@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { act, createRoom, joinRoom, readRoom } from '../server/room.js';
+import { act, createRoom, joinRoom, readLobby, readRoom } from '../server/room.js';
 
 const red = '#e74c3c';
 const green = '#2ecc71';
@@ -35,4 +35,53 @@ test('два игрока ведут одну партию и видят тол�
 
   const restored = JSON.parse(JSON.stringify(room));
   assert.deepEqual(readRoom(restored, first), readRoom(room, first));
+});
+test('только ведущий может менять лимит в пределах от одного до семи игроков', () => {
+  const { room, token: host } = createRoom(1, red);
+  const action = (token, kind, value) => act(room, token, { kind, value, turn: room.position.turn });
+  assert.equal(readRoom(room, host).isHost, true);
+  assert.throws(() => joinRoom(room, room.code, green), /Все места/);
+
+  action(host, 'ready');
+  assert.equal(room.position.turn, 2);
+
+  action(host, 'capacity', 7);
+  const guest = joinRoom(room, room.code, green);
+  assert.equal(readRoom(room, guest).isHost, false);
+  assert.throws(() => action(guest, 'capacity', 3), /только ведущий/);
+  assert.throws(() => action(host, 'capacity', 1), /меньше количества игроков/);
+  assert.throws(() => action(host, 'capacity', 8), /от 1 до 7/);
+
+  action(host, 'capacity', 2);
+  action(guest, 'ready');
+  action(host, 'capacity', 3);
+  assert.equal(readRoom(room, guest).ready, false);
+  assert.equal(readRoom(JSON.parse(JSON.stringify(room)), host).isHost, true);
+});
+test('ведущий перекрашивает территории, а новые игроки видят только доступные страны', () => {
+  const { room, token: host } = createRoom(3, red);
+  const guest = joinRoom(room, room.code, '#f39c12');
+  const paint = (token, id, color) => act(room, token, { kind: 'capture', turn: 1, value: { id, color } });
+  assert.throws(() => paint(guest, 'con', red), /только ведущий/);
+  assert.throws(() => paint(host, 'nwg', red), /сухопутную/);
+  assert.throws(() => paint(host, 'con', 'invalid'), /цвет страны/);
+  assert.throws(() => readLobby(room, 'wrong'), /не найдена/);
+  const reason = color => readLobby(room, room.code).countries.find(country => country.color === color).unavailable;
+
+  assert.equal(reason(red), 'занята');
+  assert.equal(reason(green), null);
+  act(room, guest, { kind: 'placement', turn: 1, value: { id: 'vie', type: 'army' } });
+  act(room, guest, { kind: 'order', turn: 1, value: 'hold', selection: { selected: 'vie' } });
+  for (const id of ['con', 'ank', 'smy']) paint(host, id, red);
+  assert.deepEqual(readRoom(room, guest).orders, { vie: { type: 'H' } });
+  assert.equal(room.position.regionOwners.con, red);
+  assert.equal(readRoom(room, host).color, red);
+  assert.equal(reason(green), 'нет территорий');
+  assert.throws(() => joinRoom(room, room.code, green), /нет территорий/);
+
+  paint(host, 'con', 'none');
+  assert.equal(room.position.regionOwners.con, undefined);
+  paint(host, 'con', green);
+  assert.equal(reason(green), null);
+  assert.ok(joinRoom(room, room.code, green));
 });

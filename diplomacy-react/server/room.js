@@ -1,3 +1,4 @@
+import { seaProvinces } from '../src/game/data/board.js';
 import { randomBytes } from 'node:crypto';
 import { countries } from '../src/game/data/countries.js';
 import { createGame, gameReducer, hasOverLimit } from '../src/game/state/gameReducer.js';
@@ -26,11 +27,33 @@ export class RoomError extends Error {
   }
 }
 
+function validateCapacity(capacity) {
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > playable.length) {
+    throw new RoomError('Выберите от 1 до 7 игроков.');
+  }
+}
+
+/** Первый вошедший игрок остаётся ведущим после перезапуска сервера. */
+function isHost(room, token) {
+  return Object.keys(room.players)[0] === token;
+}
+
+/** Меняет размер комнаты и просит игроков заново подтвердить готовность. */
+function changeCapacity(room, token, capacity) {
+  if (!isHost(room, token)) throw new RoomError('Менять число игроков может только ведущий.', 403);
+  validateCapacity(capacity);
+  const players = Object.values(room.players);
+  if (capacity < players.length) {
+    throw new RoomError('Число мест не может быть меньше количества игроков в комнате.', 409);
+  }
+  if (capacity === room.capacity) return;
+  room.capacity = capacity;
+  for (const player of players) player.ready = false;
+}
+
 /** Создаёт лобби и первый приватный ключ игрока. */
 export function createRoom(capacity, color) {
-  if (!Number.isInteger(capacity) || capacity < 2 || capacity > playable.length) {
-    throw new RoomError('Выберите от 2 до 7 игроков.');
-  }
+  validateCapacity(capacity);
 
   const room = {
     code: randomBytes(5).toString('hex').toUpperCase(),
@@ -42,11 +65,31 @@ export function createRoom(capacity, color) {
   return { room, token: joinRoom(room, room.code, color) };
 }
 
+function checkRoomCode(room, code) {
+  if (!room || code !== room.code) throw new RoomError('Комната с таким кодом не найдена.', 404);
+}
+
+/** Возвращает причины недоступности стран для формы входа по коду. */
+export function readLobby(room, code) {
+  checkRoomCode(room, code);
+  const owners = new Set(Object.values(room.position.regionOwners));
+  const taken = new Set(Object.values(room.players).map(player => player.color));
+  return {
+    countries: playable.map(({ color }) => ({
+      color,
+      unavailable: !owners.has(color) ? 'нет территорий' : taken.has(color) ? 'занята' : null,
+    })),
+  };
+}
+
 /** Закрепляет свободную страну за новой сессией. */
 export function joinRoom(room, code, color) {
-  if (code !== room?.code || !room) throw new RoomError('Комната с таким кодом не найдена.', 404);
+  checkRoomCode(room, code);
   const country = playable.find(item => item.color === color);
   if (!country) throw new RoomError('Выберите страну.');
+  if (!Object.values(room.position.regionOwners).includes(color)) {
+    throw new RoomError('У этой страны нет территорий. Выберите другую страну.', 409);
+  }
   const players = Object.values(room.players);
   if (players.some(player => player.color === color)) throw new RoomError('Эта страна уже занята.', 409);
   if (players.length >= room.capacity) throw new RoomError('Все места в комнате заняты.', 409);
@@ -61,7 +104,7 @@ export function readRoom(room, token) {
   const players = Object.values(room.players).map(({ color, ready }) => ({ color, ready }));
   return {
     code: room.code, capacity: room.capacity, position: room.position, status: room.status,
-    color: player.color, orders: player.orders, ready: player.ready, players,
+    color: player.color, orders: player.orders, ready: player.ready, players, isHost: isHost(room, token),
     blocked: hasOverLimit(room.position),
   };
 }
@@ -95,11 +138,36 @@ function updateReady(room, player) {
   }
 }
 
+/** Перекрашивает одну сухопутную провинцию по команде ведущего. */
+function captureTerritory(room, token, value) {
+  if (!isHost(room, token)) throw new RoomError('Менять территории может только ведущий.', 403);
+  const { id, color } = value ?? {};
+  if (!provinceIds.has(id) || seaProvinces.has(id)) throw new RoomError('Выберите сухопутную провинцию.');
+  const country = countries.find(item => item.color === color);
+  if (!country) throw new RoomError('Выберите цвет страны.');
+  const nextColor = color === 'none' ? undefined : color;
+  if (room.position.regionOwners[id] !== nextColor) {
+    const next = gameReducer({ ...createGame(), position: room.position, color, mode: 'capture' },
+      { type: 'province', value: id });
+    room.position = next.position;
+    for (const player of Object.values(room.players)) player.ready = false;
+  }
+  return 'Территория ' + id + ': ' + country.name;
+}
+
 /** Проверяет право управления и применяет одно действие к комнате. */
 export function act(room, token, body) {
   const player = getPlayer(room, token);
   const { turn, kind, value, selection } = body;
   if (turn !== room.position.turn) throw new RoomError('Ход уже изменился. Карта обновляется.', 409);
+  if (kind === 'capture') {
+    const status = captureTerritory(room, token, value);
+    return { view: readRoom(room, token), status };
+  }
+  if (kind === 'capacity') {
+    changeCapacity(room, token, value);
+    return { view: readRoom(room, token), status: 'Число мест в комнате: ' + room.capacity };
+  }
   if (kind === 'ready') {
     updateReady(room, player);
     return { view: readRoom(room, token) };

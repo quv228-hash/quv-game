@@ -3,20 +3,52 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { basename, extname, join } from 'node:path';
-import { act, createRoom, joinRoom, readRoom, RoomError } from './room.js';
+import { act, createRoom, joinRoom, readLobby, readRoom, RoomError } from './room.js';
+
+import { deleteRoomSave, finishReset, readReset, savePath } from './roomStorage.js';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const savePath = process.env.GAME_SAVE || fileURLToPath(new URL('../.room.json', import.meta.url));
+
 const port = Number(process.env.GAME_PORT || 8080);
 const host = process.env.GAME_HOST || '127.0.0.1';
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 let room = null;
 
-try {
-  room = JSON.parse(readFileSync(savePath, 'utf8'));
-} catch (error) {
-  if (error.code !== 'ENOENT') throw error;
+/** Сбрасывает состояние в памяти и на диске из одного процесса. */
+function resetRoomIfRequested() {
+  const command = readReset();
+  if (!command) return;
+  const token = command.createToken;
+  if (typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)) {
+    if (!room?.players[token]) {
+      const capacity = room?.capacity ?? 2;
+      const color = Object.values(room?.players ?? {})[0]?.color ?? '#e74c3c';
+      const next = createRoom(capacity, color);
+      next.room.players = { [token]: next.room.players[next.token] };
+      save(next.room);
+    }
+  } else {
+    deleteRoomSave();
+    room = null;
+  }
+  finishReset();
 }
+
+setInterval(() => {
+  try {
+    resetRoomIfRequested();
+  } catch (error) {
+    console.error('Не удалось сбросить комнату:', error.message);
+  }
+}, 250).unref();
+
+try {
+  const saved = readFileSync(savePath, 'utf8').trim();
+  if (saved) room = JSON.parse(saved);
+} catch (error) {
+  if (error.code !== 'ENOENT' && !readReset()) throw error;
+}
+resetRoomIfRequested();
 
 /** Сохраняет изменения перед ответом клиенту. */
 function save(next) {
@@ -52,8 +84,14 @@ async function readBody(request) {
   }
 }
 
-async function serveApi(request, response, path) {
+async function serveApi(request, response, url) {
+  const path = url.pathname;
+  resetRoomIfRequested();
   const token = request.headers.authorization?.replace(/^Bearer /, '');
+  if (request.method === 'GET' && path === '/api/lobby') {
+    json(response, 200, readLobby(room, url.searchParams.get('code')));
+    return;
+  }
   if (request.method === 'GET' && path === '/api/room') {
     json(response, 200, readRoom(room, token));
     return;
@@ -62,6 +100,7 @@ async function serveApi(request, response, path) {
     throw new RoomError('Маршрут не найден.', 404);
   }
   const body = await readBody(request);
+  resetRoomIfRequested();
   if (path === '/api/create') {
     if (room) throw new RoomError('На сервере уже открыта комната. Войдите по её коду.', 409);
     const created = createRoom(body.capacity, body.color);
@@ -101,11 +140,11 @@ async function serveStatic(request, response, path) {
   response.end(data);
 }
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   try {
-    const path = new URL(request.url, 'http://localhost').pathname;
-    if (path.startsWith('/api/')) await serveApi(request, response, path);
-    else await serveStatic(request, response, path);
+    const url = new URL(request.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/')) await serveApi(request, response, url);
+    else await serveStatic(request, response, url.pathname);
   } catch (error) {
     if (!(error instanceof RoomError)) console.error(error);
     if (!response.destroyed && !response.headersSent) {
@@ -113,4 +152,6 @@ createServer(async (request, response) => {
         { error: error instanceof RoomError ? error.message : 'Ошибка сервера.' });
     }
   }
-}).listen(port, host, () => console.log(`Diplomacy: http://${host}:${port}/?online=1`));
+});
+
+server.listen(port, host, () => console.log(`Diplomacy: http://${host}:${server.address().port}/?online=1`));

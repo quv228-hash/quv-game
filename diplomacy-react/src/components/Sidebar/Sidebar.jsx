@@ -1,10 +1,14 @@
 import { countries } from '../../game/data/countries.js';
+
 import CountryPicker from '../CountryPicker/CountryPicker.jsx';
 import OrderControls from '../OrderControls/OrderControls.jsx';
 import SupplyInfo from '../SupplyInfo/SupplyInfo.jsx';
 import Button from '../Button/Button.jsx';
 import { hasOverLimit } from '../../game/state/gameReducer.js';
 import styles from './Sidebar.module.css';
+
+const roomSizes = countries.filter(country => country.color !== 'none').map((_, index) => index + 1);
+
 
 /** Отображает режимы карты, размещение, приказы и управление ходами. */
 export default function Sidebar({ state, dispatch, online }) {
@@ -17,9 +21,21 @@ export default function Sidebar({ state, dispatch, online }) {
         <div className={styles.room}>
           <div>Код комнаты <strong>{online.code}</strong></div>
           <div>Игроки {online.players.length}/{online.capacity}</div>
-          <ul>{online.players.map(player => (
+          {online.isHost && (
+            <label className={styles.roomSize}>
+              Лимит игроков
+              <select value={online.capacity} disabled={online.pending}
+                onChange={event => send('capacity', Number(event.target.value))}>
+                {roomSizes.map(size => (
+                  <option key={size} value={size} disabled={size < online.players.length}>{size}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <ul>{online.players.map((player, index) => (
             <li key={player.color}>
               {countries.find(country => country.color === player.color)?.name}
+              {index === 0 && ' (ведущий)'}
               {player.color === state.color && ' (вы)'}
               {player.ready && ' ✓'}
             </li>
@@ -33,12 +49,15 @@ export default function Sidebar({ state, dispatch, online }) {
         <Button compact active={state.mapMode === 'battle'} onClick={() => send('map', 'battle')}>BATTLE</Button>
       </div>
       <div className={styles.controls}>
-        {!online && <Button tone="capture" active={state.mode === 'capture'} onClick={() => send('mode', 'capture')}>
+        {(!online || online.isHost) && <Button tone="capture" active={state.mode === 'capture'} onClick={() => send('mode', 'capture')}>
           <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 22V3m1 1h12l-2.5 4L18 12H6" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Захват территорий
+          {online && state.mode === 'capture' ? 'Закончить перекраску' : 'Захват территорий'}
         </Button>}
+        {online?.isHost && state.mode === 'capture' && (
+          <CountryPicker color={state.captureColor} onChoose={country => send('capture-color', country)} />
+        )}
         <Button disabled={online?.ready || online?.pending} active={state.mode === 'placement'} onClick={() => send('mode', 'placement')}>
           {state.mode === 'placement' ? '🛑 Выключить размещение' : '⚔️ Режим размещения юнитов'}
         </Button>

@@ -3,6 +3,17 @@ import { clearedSelection } from '../game/state/selection.js';
 
 const storageKey = 'diplomacy-room-token';
 
+/** Принимает локальную сессию из ярлыка и удаляет её из адресной строки. */
+function initialToken() {
+  const token = new URLSearchParams(location.hash.slice(1)).get('room-session');
+  if (token && /^[a-f0-9]{64}$/.test(token)) {
+    window.history.replaceState(null, '', location.pathname + location.search);
+    localStorage.setItem(storageKey, token);
+    return token;
+  }
+  return localStorage.getItem(storageKey);
+}
+
 /** Выполняет запрос к тому же серверу, который отдаёт страницу. */
 async function request(path, token, body) {
   const headers = token ? { Authorization: 'Bearer ' + token } : {};
@@ -22,10 +33,11 @@ async function request(path, token, body) {
 
 /** Управляет подключением, обновлением карты и приватными командами. */
 export function useOnlineGame() {
-  const [token, setToken] = useState(() => localStorage.getItem(storageKey));
+  const [token, setToken] = useState(initialToken);
   const [view, setView] = useState(null);
   const [selection, setSelection] = useState(clearedSelection);
   const [mode, setMode] = useState('orders');
+  const [captureColor, setCaptureColor] = useState(null);
   const [mapMode, setMapMode] = useState('battle');
   const [unitType, setUnitType] = useState('army');
   const [notice, setNotice] = useState('');
@@ -60,7 +72,7 @@ export function useOnlineGame() {
       } catch (failure) {
         if (!active || start !== revision.current) return;
         if (failure.status === 401) {
-          localStorage.removeItem(storageKey);
+          if (localStorage.getItem(storageKey) === token) localStorage.removeItem(storageKey);
           setToken(null);
           setView(null);
         }
@@ -99,6 +111,22 @@ export function useOnlineGame() {
     if (type === 'map') return setMapMode(value);
     if (!view || pending) return;
     if (type === 'advance') return send('action', { kind: 'ready', turn: view.position.turn });
+    if (type === 'capacity' && view.isHost) return send('action', { kind: 'capacity', value, turn: view.position.turn });
+    if (view.isHost && type === 'capture-color') {
+      setNotice('');
+      return setCaptureColor(value.color);
+    }
+    if (view.isHost && type === 'mode' && value === 'capture') {
+      setSelection(clearedSelection);
+      setNotice('');
+      escapeTarget.current = null;
+      return setMode(mode === 'capture' ? 'orders' : 'capture');
+    }
+    if (view.isHost && mode === 'capture' && type === 'province') {
+      return send('action', {
+        kind: 'capture', value: { id: value, color: captureColor ?? view.color }, turn: view.position.turn,
+      });
+    }
     if (view.ready) return;
     if (type === 'unit') return setUnitType(value);
     if (type === 'mode' && value === 'placement') {
@@ -136,9 +164,10 @@ export function useOnlineGame() {
   });
 
   const state = view && {
-    ...view, ...selection, mode, mapMode, unitType,
-    status: error || notice || view.status || (mode === 'placement'
-      ? 'Выберите свой центр снабжения.' : 'Выберите юнит своей страны.'),
+    ...view, ...selection, mode, mapMode, unitType, captureColor: captureColor ?? view.color,
+    status: error || notice || (mode === 'capture'
+      ? 'Выберите флаг, затем нажмите на сухопутную провинцию.'
+      : view.status || (mode === 'placement' ? 'Выберите свой центр снабжения.' : 'Выберите юнит своей страны.')),
   };
 
   return { state, view, pending, error, dispatch, enter: (path, body) => send(path, body) };

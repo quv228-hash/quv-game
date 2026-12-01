@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { countries } from '../game/data/countries.js';
 import Sidebar from '../components/Sidebar/Sidebar.jsx';
 import Board from '../components/Board/Board.jsx';
@@ -12,6 +12,28 @@ export default function OnlineGame() {
   const [code, setCode] = useState('');
   const [capacity, setCapacity] = useState(2);
   const [color, setColor] = useState(countries[0].color);
+  const [lobby, setLobby] = useState(null);
+  const joining = !state && operation === 'join';
+  const lobbyDetails = lobby?.code === code ? lobby : null;
+  const availability = new Map(lobbyDetails?.countries?.map(item => [item.color, item.unavailable]));
+  const joinColor = lobbyDetails?.countries && availability.get(color) === null ? color : '';
+
+  useEffect(() => {
+    if (!joining || !/^[0-9A-F]{10}$/.test(code)) return;
+    const controller = new AbortController();
+    async function refreshLobby() {
+      try {
+        const response = await fetch('/api/lobby?code=' + code, { signal: controller.signal });
+        const details = await response.json();
+        if (!controller.signal.aborted) setLobby({ code, ...details });
+      } catch {
+        if (!controller.signal.aborted) setLobby({ code, error: 'Не удалось проверить страны. Проверьте подключение.' });
+      }
+    }
+    void refreshLobby();
+    const timer = setInterval(refreshLobby, 1500);
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [code, joining]);
 
   if (state) {
     return (
@@ -26,7 +48,8 @@ export default function OnlineGame() {
     <main className={styles.lobby}>
       <form className={styles.panel} onSubmit={event => {
         event.preventDefault();
-        void enter(operation, operation === 'create' ? { capacity, color } : { code, color });
+        if (joining && !joinColor) return;
+        void enter(operation, joining ? { code, color: joinColor } : { capacity, color });
       }}>
         <h1>Сетевая игра</h1>
         <label>Действие
@@ -36,19 +59,24 @@ export default function OnlineGame() {
           </select>
         </label>
         {operation === 'create'
-          ? <label>Игроков <input type="number" min="2" max="7" required value={capacity}
+          ? <label>Игроков <input type="number" min="1" max="7" required value={capacity}
             onChange={event => setCapacity(Number(event.target.value))} /></label>
           : <label>Код комнаты <input value={code} required maxLength={10} autoComplete="off"
             onChange={event => setCode(event.target.value.trim().toUpperCase())} /></label>}
         <label>Страна
-          <select value={color} onChange={event => setColor(event.target.value)}>
-            {countries.filter(country => country.color !== 'none').map(country => (
-              <option key={country.color} value={country.color}>{country.name}</option>
-            ))}
+          <select value={joining ? joinColor : color} disabled={joining && !lobbyDetails?.countries}
+            onChange={event => setColor(event.target.value)} required>
+            {joining && <option value="" disabled>Выберите страну</option>}
+            {countries.filter(country => country.color !== 'none').map(country => {
+              const reason = joining ? availability.get(country.color) : null;
+              return <option key={country.color} value={country.color} disabled={Boolean(reason)}>
+                {country.name}{reason ? ' (' + reason + ')' : ''}
+              </option>;
+            })}
           </select>
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={pending}>{operation === 'create' ? 'Создать' : 'Войти'}</button>
+        {(error || (joining && lobbyDetails?.error)) && <p role="alert">{error || lobbyDetails.error}</p>}
+        <button type="submit" disabled={pending || (joining && !joinColor)}>{operation === 'create' ? 'Создать' : 'Войти'}</button>
         <a href="./">Локальная игра</a>
       </form>
     </main>

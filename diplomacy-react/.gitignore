@@ -3,3 +3,5 @@ dist/
 
 .room.json
 .room.json.tmp
+.room.json.reset
+.room.json.reset.*.tmp
