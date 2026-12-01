@@ -1,2 +1,5 @@
 node_modules/
 dist/
+
+.room.json
+.room.json.tmp

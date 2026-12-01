@@ -12,3 +12,6 @@
 .row { display: flex; gap: 5px; }
 .controls { margin-top: 10px; padding-top: 10px; border-top: 1px solid #394456; }
 .controls > .row { margin-bottom: 10px; }
+.room { font-size: 12px; color: #aeb8c8; }
+.room ul { padding-left: 18px; margin: 5px 0; }
+.room a { color: #a9d8ff; }

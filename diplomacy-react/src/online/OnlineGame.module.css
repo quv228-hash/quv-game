@@ -1,0 +1,10 @@
+.lobby { width: 100%; display: grid; place-items: center; }
+.panel {
+  display: grid; gap: 12px; width: min(320px, 85vw); padding: 20px;
+  background: #222938; border: 1px solid #394456; border-radius: 12px;
+}
+.panel h1 { margin: 0; font-size: 21px; }
+.panel label { display: grid; gap: 5px; }
+.panel input, .panel select, .panel button { font: inherit; padding: 7px; }
+.panel a { color: #a9d8ff; }
+.panel p { color: #ff9a94; margin: 0; }
