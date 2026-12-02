@@ -8,7 +8,7 @@ export default function CountryPicker({ color, onChoose }) {
     <div className={styles.picker}>
       {countries.map(country => (
         <button key={country.color} type="button" className={styles.country}
-          style={{ background: country.background }} aria-pressed={color === country.color}
+          style={{ '--country-color': country.background }} aria-pressed={color === country.color}
           aria-label={country.name} title={country.name} onClick={() => onChoose(country)}>
           <Flag color={country.color} className={styles.flag} />
         </button>

@@ -1,4 +1,10 @@
-.orders { margin-top: 8px; }
-.row { display: flex; gap: 5px; margin-bottom: 10px; }
-.label, .supportLabel { color: #aeb8c8; margin-bottom: 4px; font-size: 12px; }
-.supportLabel { font-size: 11px; }
+.orders {
+  padding: 7px;
+  margin: 0 0 7px;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: #102033b3;
+}
+.row { display: flex; gap: 4px; }
+.label, .supportLabel { color: var(--ui-blue); margin-bottom: 5px; font-size: 11px; font-weight: 700; }
+.supportLabel { margin-top: 8px; }

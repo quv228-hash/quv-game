@@ -1,17 +1,54 @@
+:root {
+  color-scheme: dark;
+  --ui-ink: #0e1926;
+  --ui-panel: #17283a;
+  --ui-raised: #21394b;
+  --ui-line: #6782946b;
+  --ui-text: #f0ede3;
+  --ui-muted: #b7c8ce;
+  --ui-gold: #ffd078;
+  --ui-blue: #a7deed;
+  --ui-error: #ffaba0;
+  --ui-shadow: #08111b8c;
+  --ui-serif: Georgia, 'Times New Roman', serif;
+}
+
 body {
   margin: 0;
-  background: #171b24;
-  color: #eef2f8;
+  background: radial-gradient(ellipse at 32% 0, #263d4c, #131e2b 61%, #0c1520);
+  color: var(--ui-text);
   font-family: 'Segoe UI', sans-serif;
 }
 
 #root {
   display: flex;
-  gap: 15px;
+  gap: 14px;
   height: 100vh;
   padding: 10px;
   box-sizing: border-box;
 }
 
-button { font-family: inherit; }
-button:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
+button, input, select, textarea { font: inherit; }
+:where(button, input, select, textarea, a, summary):focus-visible {
+  outline: 2px solid var(--ui-gold);
+  outline-offset: 2px;
+}
+
+:where(input, select, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  color: var(--ui-text);
+  background: var(--ui-ink);
+}
+
+:where(input, select, textarea):disabled { opacity: .58; }
+:where(input, textarea)::placeholder { color: #a0b1bc; }
+a { color: var(--ui-blue); text-underline-offset: .2em; }
+a:hover { color: var(--ui-gold); }
+
+@media (max-width: 720px) {
+  #root { gap: 8px; padding: 6px; }
+}

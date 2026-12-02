@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { countries } from '../game/data/countries.js';
 import Sidebar from '../components/Sidebar/Sidebar.jsx';
 import Board from '../components/Board/Board.jsx';
+import Button from '../components/Button/Button.jsx';
 import { useOnlineGame } from './useOnlineGame.js';
 import styles from './OnlineGame.module.css';
 
@@ -76,7 +77,7 @@ export default function OnlineGame() {
           </select>
         </label>
         {(error || (joining && lobbyDetails?.error)) && <p role="alert">{error || lobbyDetails.error}</p>}
-        <button type="submit" disabled={pending || (joining && !joinColor)}>{operation === 'create' ? 'Создать' : 'Войти'}</button>
+        <Button type="submit" tone="advance" disabled={pending || (joining && !joinColor)}>{operation === 'create' ? 'Создать' : 'Войти'}</Button>
         <a href="./">Локальная игра</a>
       </form>
     </main>

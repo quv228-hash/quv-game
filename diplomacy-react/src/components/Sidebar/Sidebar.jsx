@@ -16,7 +16,7 @@ export default function Sidebar({ state, dispatch, online }) {
   const blocked = hasOverLimit(state.position);
   return (
     <aside className={styles.sidebar} aria-label="Управление игрой">
-      <div className={styles.turn}>ХОД {state.position.turn}</div>
+      <div className={styles.turn}>ХОД <strong>{state.position.turn}</strong></div>
       {online ? (
         <div className={styles.room}>
           <div>Код комнаты <strong>{online.code}</strong></div>
@@ -34,10 +34,13 @@ export default function Sidebar({ state, dispatch, online }) {
           )}
           <ul>{online.players.map((player, index) => (
             <li key={player.color}>
-              {countries.find(country => country.color === player.color)?.name}
-              {index === 0 && ' (ведущий)'}
-              {player.color === state.color && ' (вы)'}
-              {player.ready && ' ✓'}
+              <span className={styles.playerDot} style={{ '--player-color': player.color }} aria-hidden="true" />
+              <span className={styles.playerName}>
+                {countries.find(country => country.color === player.color)?.name}
+                {index === 0 && ' (ведущий)'}
+                {player.color === state.color && ' (вы)'}
+                {player.ready && ' ✓'}
+              </span>
             </li>
           ))}</ul>
           <a href="./">Локальная игра</a>
@@ -51,7 +54,7 @@ export default function Sidebar({ state, dispatch, online }) {
       <div className={styles.controls}>
         {(!online || online.isHost) && <Button tone="capture" active={state.mode === 'capture'} onClick={() => send('mode', 'capture')}>
           <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 22V3m1 1h12l-2.5 4L18 12H6" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M5 22V3m1 1h12l-2.5 4L18 12H6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {online && state.mode === 'capture' ? 'Закончить перекраску' : 'Захват территорий'}
         </Button>}
