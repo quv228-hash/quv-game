@@ -1,46 +1,90 @@
-import { adjacencies, coastalProvinces, seaAdjacencies, seaCoasts, seaProvinces } from '../data/board.js';
+import { seaProvinces, uselessProvinces } from '../data/board.js';
+import { getLegalMoves } from './movement.js';
 
-/**
- * Применяет автоматические отступления к новой позиции в порядке вытеснения.
- * @param {import('../types.js').Units} units Рабочая копия позиции.
- * @param {Record<string, string>} regionOwners
- * @param {import('../types.js').Units} dislodged
- * @returns {string[]} Журнал отступлений.
- */
-export function applyRetreats(units, regionOwners, dislodged) {
-    const retreatLog = [];
-    for (const fromProv of Object.keys(dislodged)) {
-        const unit = { ...dislodged[fromProv] };
-        // Для отступления не применяем ограничение entrySea, которое
-        // действует только на обычное движение флота с побережья.
-        const legalRetreats = unit.type === 'fleet'
-            ? (seaProvinces.has(fromProv)
-                ? [...(seaAdjacencies[fromProv] || []), ...(seaCoasts[fromProv] || [])]
-                : Object.keys(seaCoasts).filter(sea => seaCoasts[sea].includes(fromProv)))
-            : (adjacencies[fromProv] || []);
-        const candidates = legalRetreats.filter(to => {
-            if (units[to]) return false;
-            if (unit.type === 'fleet') {
-                return seaProvinces.has(to) ||
-                    (coastalProvinces.has(to) && regionOwners[to] === unit.color);
-            }
-            return !seaProvinces.has(to) && regionOwners[to] === unit.color;
-        }).sort();
-
-        // Выбитый юнит уже удалён из исходного региона до перемещения
-        // атакующего. Здесь нельзя повторно очищать fromProv: туда уже мог
-        // успешно войти атакующий и занять освободившееся место.
-
-        if (candidates.length) {
-            const to = candidates[0];
-            if (unit.type === 'fleet' && seaProvinces.has(to)) delete unit.entrySea;
-            units[to] = unit;
-            retreatLog.push(`${fromProv} → ${to}`);
-        } else {
-            // Без допустимого места для отступления юнит уничтожен.
-            // Он не добавляется обратно в units.
-            retreatLog.push(`${fromProv}: ${unit.type === 'fleet' ? 'флот уничтожен' : 'юнит уничтожен'}`);
-        }
+/** Предпочитает свои провинции и море, затем свободные нейтральные провинции. */
+function retreatOptions(from, unit, position, previousOwners, arrivals) {
+    const safe = [];
+    const neutral = [];
+    const contested = [];
+    // Только география: при отступлении флот не ограничен прежним морем входа.
+    for (const to of getLegalMoves(from, { type: unit.type }).toSorted()) {
+        const arriving = arrivals.has(to);
+        if ((!arriving && position.units[to]) || uselessProvinces.has(to)) continue;
+        const owner = arriving ? previousOwners[to] : position.regionOwners[to];
+        const isSafe = seaProvinces.has(to) || owner === unit.color;
+        if (!isSafe && owner) continue;
+        if (arriving) contested.push(to);
+        else if (isSafe) safe.push(to);
+        else neutral.push(to);
     }
-    return retreatLog;
+    return { available: [...safe, ...neutral], contested };
+}
+
+/** Назначает разные выходы и при необходимости перенаправляет ранее назначенный юнит. */
+function assignRetreats(options) {
+    const occupants = new Map();
+
+    function assign(from, visited) {
+        const choices = options.get(from);
+        for (const to of choices) {
+            if (occupants.has(to)) continue;
+            occupants.set(to, from);
+            return true;
+        }
+        for (const to of choices) {
+            if (visited.has(to)) continue;
+            visited.add(to);
+            if (assign(occupants.get(to), visited)) {
+                occupants.set(to, from);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    for (const from of options.keys()) assign(from, new Set());
+    return new Map(Array.from(occupants, ([to, from]) => [from, to]));
+}
+
+/** Выбирает разные направления отступления до применения приоритета прибывающих юнитов. */
+export function planRetreats(position, dislodged, previousOwners = position.regionOwners, arrivals = new Set()) {
+    const entries = Object.entries(dislodged);
+    const options = new Map();
+    const contested = new Map();
+    for (const [from, unit] of entries) {
+        const choices = retreatOptions(from, unit, position, previousOwners, arrivals);
+        options.set(from, choices.available);
+        contested.set(from, choices.contested[0]);
+    }
+
+    const destinations = assignRetreats(options);
+    return entries.map(([from, unit]) => ({ from, unit, to: destinations.get(from) ?? contested.get(from) }));
+}
+
+/** Применяет отступления. Обычное перемещение и готовое подкрепление занимают цель первыми. */
+export function applyRetreats(position, retreats) {
+    const { units, regionOwners } = position;
+    const retreatLog = [];
+    const destroyedUnits = [];
+
+    for (const { from, to, unit: original } of retreats) {
+        if (!to || units[to]) {
+            destroyedUnits.push(original);
+            const kind = original.type === 'fleet' ? 'флот уничтожен' : 'пешка уничтожена';
+            const reason = to ? `провинцию ${to} раньше занял прибывший юнит` : 'нет свободного выхода';
+            retreatLog.push(`${from}: ${kind} — ${reason}`);
+            continue;
+        }
+
+        const unit = { ...original };
+        if (unit.type === 'fleet') {
+            if (seaProvinces.has(to)) delete unit.entrySea;
+            else if (seaProvinces.has(from)) unit.entrySea = from;
+        }
+        units[to] = unit;
+        if (!seaProvinces.has(to)) regionOwners[to] = unit.color;
+        retreatLog.push(`${from} → ${to}`);
+    }
+
+    return { retreatLog, destroyedUnits };
 }

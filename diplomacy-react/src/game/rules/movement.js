@@ -1,4 +1,4 @@
-import { adjacencies, coastalProvinces, seaAdjacencies, seaCoasts, seaProvinces } from '../data/board.js';
+import { adjacencies, coastalProvinces, seaAdjacencies, seaCoasts, seaProvinces, straitProvinces } from '../data/board.js';
 
 /**
  * Возвращает допустимые цели обычного перемещения для заданного юнита.
@@ -7,7 +7,7 @@ import { adjacencies, coastalProvinces, seaAdjacencies, seaCoasts, seaProvinces 
  * @returns {string[]}
  */
 export function getLegalMoves(province, unit) {
-    if (!unit) return [];
+    if (!unit || unit.conversion) return [];
     if (unit.type !== 'fleet') {
         return adjacencies[province] || [];
     }
@@ -15,10 +15,11 @@ export function getLegalMoves(province, unit) {
         return [...(seaAdjacencies[province] || []), ...(seaCoasts[province] || [])];
     }
     if (coastalProvinces.has(province)) {
-        // Флот, пришедший с моря, может вернуться только в море входа.
-        if (unit.entrySea) return [unit.entrySea];
-        // Стартовый флот на суше может отплыть в любое прилегающее море.
-        return Object.keys(seaCoasts).filter(sea => seaCoasts[sea].includes(province));
+        // За пределами проливов флот после захода в порт возвращается в море входа.
+        if (unit.entrySea && !straitProvinces.has(province)) return [unit.entrySea];
+        // В NTH через DEN можно войти, но обратный выход из DEN закрыт.
+        return Object.keys(seaCoasts).filter(sea =>
+            seaCoasts[sea].includes(province) && (province !== 'den' || sea !== 'nth'));
     }
     return [];
 }

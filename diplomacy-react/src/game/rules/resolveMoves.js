@@ -4,8 +4,9 @@ import { getLegalMoves } from './movement.js';
  * Разрешает одновременные приказы и вычисляет перемещения и вытеснения.
  * @param {import('../types.js').Units} units
  * @param {import('../types.js').Orders} orders
+ * @param {Set<string>} encircled Исходные провинции окружённых пешек.
  */
-export function resolveMoves(units, orders) {
+export function resolveMoves(units, orders, encircled) {
     const allUnits = Object.keys(units);
     const finalOrders = {};
     for (const id of allUnits) finalOrders[id] = orders[id] || { type: 'H' };
@@ -19,8 +20,9 @@ export function resolveMoves(units, orders) {
     }
 
     // HOLD поддерживает удержание. ATTACK усиливает приказ M и затем
-    // переводит поддерживающий юнит на исходную провинцию атакующего.
+    // может перевести поддерживающего в исходную провинцию юнита своей страны.
     function validSupport(supporter, order) {
+        if (encircled.has(supporter) || encircled.has(order.supportUnit)) return false;
         if (!['S', 'SA'].includes(order.type) || !order.supportUnit || !units[order.supportUnit] || supporter === order.supportUnit) return false;
         const targetUnit = units[order.supportUnit];
         if (order.type === 'SA') {
@@ -42,7 +44,7 @@ export function resolveMoves(units, orders) {
         const protectedFrom = o.type === 'SA' ? finalOrders[o.supportUnit].to : o.supportUnit;
         for (const attacker of allUnits) {
             const move = finalOrders[attacker];
-            if (move.type === 'M' && move.to === supporter && attacker !== protectedFrom) {
+            if (move.type === 'M' && move.to === supporter && attacker !== protectedFrom && !encircled.has(attacker)) {
                 cutSupports.add(supporter);
                 break;
             }
@@ -52,14 +54,19 @@ export function resolveMoves(units, orders) {
     const moveStrength = {};
     const holdStrength = {};
     for (const id of allUnits) {
-        moveStrength[id] = 1;
-        holdStrength[id] = 1;
+        moveStrength[id] = encircled.has(id) ? 0 : 1;
+        holdStrength[id] = moveStrength[id];
     }
     for (const supporter of allUnits) {
         const o = finalOrders[supporter];
         if (!['S', 'SA'].includes(o.type) || cutSupports.has(supporter) || !validSupport(supporter, o)) continue;
         if (o.type === 'SA') moveStrength[o.supportUnit] += 1;
         else holdStrength[o.supportUnit] += 1;
+    }
+
+    // Встречный приказ нельзя выполнить без перевеса над уходящим защитником.
+    function canWinHeadToHead(from, to) {
+        return units[from].color !== units[to].color && moveStrength[from] > moveStrength[to];
     }
 
     // Список атак по каждой провинции.
@@ -98,7 +105,10 @@ export function resolveMoves(units, orders) {
         const rankedUnits = winningAttackers
             .map((from, index) => ({ from, strength: moveStrength[from], index }))
             .sort((a, b) => b.strength - a.strength || a.index - b.index);
-        candidate[destination] = rankedUnits[0].from;
+        const opposite = finalOrders[destination];
+        const winner = rankedUnits.find(({ from }) =>
+            opposite?.type !== 'M' || opposite.to !== from || canWinHeadToHead(from, destination));
+        if (winner) candidate[destination] = winner.from;
     }
 
     const result = {};
@@ -120,8 +130,7 @@ export function resolveMoves(units, orders) {
             // Встречные перемещения: это отдельный конфликт, а не обычное
             // освобождение региона. Союзники не могут поменяться местами.
             if (defenderOrder.to === from) {
-                if (defender.color === units[from].color) return (result[from] = false);
-                return (result[from] = moveStrength[from] > moveStrength[destination]);
+                return (result[from] = canWinHeadToHead(from, destination));
             }
 
             // Отмечаем текущий юнит в стеке. Если его цель уже находится
@@ -172,15 +181,16 @@ export function resolveMoves(units, orders) {
 
     // При успешной атаке один поддерживающий юнит может последовать
     // в освободившуюся провинцию атакующего. Несколько поддержек SA
-    // по-прежнему складываются в moveStrength, но нельзя переместить
-    // двух поддерживающих юнитов в одну и ту же провинцию.
-    const occupiedByAdvancingSupport = new Set();
+    // по-прежнему складываются в moveStrength. Вслед за атакующим
+    // можно пойти только туда, где нет другого успешного перемещения.
+    const occupiedDestinations = new Set(Object.values(successfulMoves));
     for (const supporter of allUnits) {
         const o = finalOrders[supporter];
         if (o.type !== 'SA' || cutSupports.has(supporter) || !validSupport(supporter, o) || !result[o.supportUnit]) continue;
-        if (occupiedByAdvancingSupport.has(o.supportUnit)) continue;
+        if (units[supporter].color !== units[o.supportUnit].color) continue;
+        if (dislodgedUnits[supporter] || occupiedDestinations.has(o.supportUnit)) continue;
         successfulMoves[supporter] = o.supportUnit;
-        occupiedByAdvancingSupport.add(o.supportUnit);
+        occupiedDestinations.add(o.supportUnit);
     }
     return { successfulMoves, dislodgedUnits };
 }

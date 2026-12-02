@@ -1,6 +1,6 @@
 export const savedCoords = {
     'mos': { cx: 648, cy: 345 }, 'sev': { cx: 723, cy: 540 }, 'ank': { cx: 738, cy: 634 },
-    'con': { cx: 635, cy: 644 }, 'smy': { cx: 677, cy: 721 }, 'rum': { cx: 615, cy: 564 },
+    'con': { cx: 684, cy: 659 }, 'smy': { cx: 677, cy: 721 }, 'rum': { cx: 615, cy: 564 },
     'bre': { cx: 196, cy: 457 }, 'par': { cx: 255, cy: 468 }, 'bel': { cx: 286, cy: 418 },
     'hol': { cx: 314, cy: 388 }, 'kie': { cx: 360, cy: 383 }, 'den': { cx: 393, cy: 323 },
     'nwy': { cx: 389, cy: 214 }, 'swe': { cx: 472, cy: 252 }, 'edi': { cx: 237, cy: 255 },
@@ -8,7 +8,20 @@ export const savedCoords = {
     'nap': { cx: 452, cy: 690 }, 'stp': { cx: 619, cy: 251 }, 'war': { cx: 526, cy: 412 }
 };
 
-export const fleetSeaCenters = {
+/** Координаты пешек в провинциях, где геометрический центр неудобен. */
+export const armyUnitCenters = {
+    swe: [453, 244],
+    nwy: [416, 173],
+    bre: [199, 485],
+    por: [60, 574],
+    sev: [839, 491],
+};
+
+/** Координаты флотов в морях и отдельных прибрежных провинциях. */
+export const fleetUnitCenters = {
+    swe: [443, 257],
+    nwy: [400, 196],
+    por: [58, 573],
     nwg: [366.0, 67.0],
     nao: [113.5, 132.0],
     mao: [74.6, 465.8],
@@ -22,11 +35,14 @@ export const fleetSeaCenters = {
     ion: [467.8, 727.8],
     nth: [298.4, 282.4],
     hel: [341.4, 336.6],
-    // Только для BAL и BOT центр рассчитан по новым SVG-контурам пользователя
-    // и перенесён в координаты соответствующих областей игровой карты.
-    bal: [448.49, 305.59],
-    bot: [540.22, 203.81]
+    bal: [480, 310],
+    bot: [534, 250],
 };
+
+export const straitMarkers = [
+    { id: 'den', x: 375, y: 341, angle: 0, lengthScale: 0.64, label: 'Датские проливы · DEN' },
+    { id: 'con', x: 629, y: 649, angle: -48, lengthScale: 1.49, label: 'Босфор и Дарданеллы · CON' },
+];
 
 /** Выбирает точку для подписи внутри SVG-контура. */
 export function getBestLabelPoint(svg, path, box) {

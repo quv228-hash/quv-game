@@ -20,6 +20,9 @@ export const seaProvinces = new Set([
     'eng_2', 'iri', 'nao', 'nwg', 'hel', 'nth', 'bal', 'bot'
 ]);
 
+// Провинции с проливами: флот может выйти в любое прилегающее море.
+export const straitProvinces = new Set(['con', 'den']);
+
 // Соседство морей и выходы из морей на побережье для флотов.
 // eng_2 и bal — внутренние ID соответствующих морей на SVG-карте.
 export const seaAdjacencies = {

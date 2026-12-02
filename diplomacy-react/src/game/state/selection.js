@@ -25,7 +25,7 @@ export function chooseOrder(state, choice) {
     case 'move':
       return { ...state, orderMode: 'move', status: `Move: кликните на соседнюю провинцию для ${selected}` };
     case 'support':
-      return { ...state, orderMode: 'support-select', supportTarget: null, status: 'Поддержка: нажмите на регион, где стоит ваш союзный юнит.' };
+      return { ...state, orderMode: 'support-select', supportTarget: null, status: 'Поддержка: выберите юнит любой страны.' };
     case 'support-hold':
     case 'support-attack': {
       if (!supportTarget) return state;
@@ -57,18 +57,18 @@ export function selectProvince(state, id) {
       status: `Выбрана страна ${name}. Юнит в ${id} выбран. Кликните на соседа (Move) или выберите Hold/Support.` };
   }
   if (orderMode === 'support-select') {
-    if (!unit) return { ...state, status: 'Выберите другой регион, в котором стоит союзный юнит.' };
-    if (unit.color !== units[selected].color) {
-      return { ...state, status: 'Нельзя поддерживать вражеский юнит. Выберите юнит своей страны.' };
-    }
+    if (!unit) return { ...state, status: 'Выберите провинцию, в которой стоит юнит.' };
     return { ...state, supportTarget: id, orderMode: 'support-choice', status: `Выбран юнит в ${id}. Теперь выберите HOLD или ATTACK.` };
   }
   if (orderMode === 'support-attack') {
     if (!getLegalMoves(supportTarget, units[supportTarget]).includes(id)) {
       return { ...state, status: 'Выбранный атакующий юнит не может перейти в эту провинцию.' };
     }
+    const follows = units[selected].color === units[supportTarget].color;
+    const outcome = follows ? `Может последовать в ${supportTarget}, если провинция освободится.`
+      : 'Поддерживающий юнит остаётся на месте.';
     return commitOrder(state, { type: 'SA', supportUnit: supportTarget, supportTo: id },
-      `Приказ: ${selected} ATTACK поддерживает атаку из ${supportTarget} на ${id}. При успехе поддерживающий займёт ${supportTarget}.`);
+      `Приказ: ${selected} поддерживает атаку из ${supportTarget} на ${id}. ${outcome}`);
   }
 
   const legal = getLegalMoves(selected, units[selected]).includes(id);

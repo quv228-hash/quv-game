@@ -1,0 +1,46 @@
+.chat {
+  margin-top: 9px;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: #112234;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.chat summary {
+  padding: 8px 9px;
+  cursor: pointer;
+  color: var(--ui-blue);
+  background: linear-gradient(180deg, #254254, #1b3346);
+  border-radius: 6px;
+  font-weight: 700;
+}
+.chat summary::marker { color: var(--ui-gold); }
+.chat[open] summary { border-bottom: 1px solid var(--ui-line); border-radius: 6px 6px 0 0; }
+.chat > p { margin: 9px; }
+.form, .form label { display: grid; gap: 5px; }
+.form { padding: 8px; }
+.form select, .form textarea, .templates input { width: 100%; }
+.form textarea { resize: vertical; }
+.form p { margin: 0; color: var(--ui-error); }
+.form > button { margin: 2px 0 0; }
+
+.messages { display: grid; gap: 5px; list-style: none; padding: 0; margin: 0; max-height: 160px; overflow-y: auto; }
+.messages li { background: #1b3043; border-radius: 5px; padding: 6px; overflow-wrap: anywhere; }
+.messages .outgoing { background: #284356; }
+.messages strong { color: var(--ui-gold); font-size: 11px; }
+.messages span { display: block; white-space: pre-wrap; color: var(--ui-text); }
+
+.templates { display: grid; gap: 5px; }
+.regionOptions, .regionsPicked { display: flex; gap: 4px; flex-wrap: wrap; }
+.regionOptions { max-height: 74px; overflow-y: auto; }
+.templates button {
+  background: #243f51;
+  border: 1px solid var(--ui-line);
+  border-radius: 4px;
+  color: var(--ui-text);
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.templates button:hover:not(:disabled) { border-color: var(--ui-gold); }
+.templates button:disabled { opacity: .5; cursor: not-allowed; }
+.regionsPicked button { border-color: var(--ui-gold); color: var(--ui-gold); }

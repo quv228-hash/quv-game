@@ -49,7 +49,7 @@ export function useOnlineGame() {
   const escapeTarget = useRef(null);
 
   function acceptView(next) {
-    if (lastTurn.current !== null && lastTurn.current !== next.position.turn) {
+    if (next.position.winner || (lastTurn.current !== null && lastTurn.current !== next.position.turn)) {
       setSelection(clearedSelection);
       setNotice('');
       escapeTarget.current = null;
@@ -85,7 +85,7 @@ export function useOnlineGame() {
   }, [token]);
 
   async function send(path, body) {
-    if (inFlight.current) return;
+    if (inFlight.current) return { error: 'Дождитесь завершения предыдущего действия.' };
     inFlight.current = true;
     revision.current++;
     setPending(true);
@@ -98,9 +98,11 @@ export function useOnlineGame() {
         setToken(result.token);
       }
       if (result.selection) setSelection(result.selection);
-      setNotice(result.status || '');
+      if (body.kind !== 'message') setNotice(result.status || '');
+      return {};
     } catch (failure) {
-      setError(failure.message);
+      if (body.kind !== 'message') setError(failure.message);
+      return { error: failure.message };
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -110,8 +112,13 @@ export function useOnlineGame() {
   function dispatch({ type, value }) {
     if (type === 'map') return setMapMode(value);
     if (!view || pending) return;
+    if (type === 'message') return send('action', { kind: 'message', value });
+    if (view.position.winner) return;
+    if (type === 'victory') return send('action', { kind: 'victory', turn: view.position.turn });
     if (type === 'advance') return send('action', { kind: 'ready', turn: view.position.turn });
-    if (type === 'capacity' && view.isHost) return send('action', { kind: 'capacity', value, turn: view.position.turn });
+    if (view.isHost && ['capacity', 'host-country'].includes(type)) {
+      return send('action', { kind: type, value, turn: view.position.turn });
+    }
     if (view.isHost && type === 'capture-color') {
       setNotice('');
       return setCaptureColor(value.color);
@@ -128,6 +135,9 @@ export function useOnlineGame() {
       });
     }
     if (view.ready) return;
+    if (type === 'conversion') {
+      return send('action', { kind: 'conversion', value, turn: view.position.turn });
+    }
     if (type === 'unit') return setUnitType(value);
     if (type === 'mode' && value === 'placement') {
       setSelection(clearedSelection);
@@ -148,7 +158,8 @@ export function useOnlineGame() {
 
   useEffect(() => {
     function onKey(event) {
-      if (event.key !== 'Escape' || !view || mode !== 'orders' || pending || view.ready) return;
+      if (event.key !== 'Escape' || !view || mode !== 'orders' || pending || view.ready || view.position.winner) return;
+      if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
       if (selection.selected) {
         escapeTarget.current = selection.selected;
         setSelection(clearedSelection);
@@ -165,7 +176,7 @@ export function useOnlineGame() {
 
   const state = view && {
     ...view, ...selection, mode, mapMode, unitType, captureColor: captureColor ?? view.color,
-    status: error || notice || (mode === 'capture'
+    status: pending ? 'Сервер принимает действие…' : error || notice || (mode === 'capture'
       ? 'Выберите флаг, затем нажмите на сухопутную провинцию.'
       : view.status || (mode === 'placement' ? 'Выберите свой центр снабжения.' : 'Выберите юнит своей страны.')),
   };

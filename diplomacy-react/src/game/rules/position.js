@@ -1,9 +1,24 @@
-import { coastalProvinces, seaProvinces, supplyCenters, uselessProvinces } from '../data/board.js';
+import { coastalProvinces, homeCenters, seaProvinces, supplyCenters, uselessProvinces } from '../data/board.js';
+
+/**
+ * Возвращает страну, контролирующую все занятые центры снабжения.
+ * @param {import('../types.js').Position} position
+ * @returns {string|undefined}
+ */
+export function soleSupplyOwner(position) {
+  const owners = new Set(supplyCenters.map(id => position.regionOwners[id])
+    .filter(color => Object.hasOwn(homeCenters, color)));
+  return owners.size === 1 ? owners.values().next().value : undefined;
+}
 
 /** Считает центры снабжения и юниты указанной страны. */
-export function countForCountry({ units, regionOwners }, color) {
+export function countForCountry({ units, regionOwners, turn, lossPenalties }, color) {
+  const centers = supplyCenters.filter(id => regionOwners[id] === color).length;
+  const penalties = (lossPenalties?.[color] ?? []).filter(expiresAt => expiresAt > turn);
   return {
-    centers: supplyCenters.filter(id => regionOwners[id] === color).length,
+    centers,
+    limit: Math.max(0, centers - penalties.length),
+    penalties,
     unitCount: Object.values(units).filter(unit => unit.color === color).length,
   };
 }

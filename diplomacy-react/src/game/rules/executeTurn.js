@@ -1,14 +1,15 @@
 import { coastalProvinces, seaProvinces, uselessProvinces } from '../data/board.js';
 import { resolveMoves } from './resolveMoves.js';
-import { applyRetreats } from './retreats.js';
+import { applyRetreats, planRetreats } from './retreats.js';
 
 /**
- * Создаёт позицию следующего хода без мутаций исходной позиции.
+ * Применяет обычные перемещения и фиксирует вытеснения до прибытия подкреплений.
  * @param {import('../types.js').Position} position
  * @param {import('../types.js').Orders} orders
+ * @param {Set<string>} [encircled]
  */
-export function executeTurn(position, orders) {
-  const { successfulMoves, dislodgedUnits } = resolveMoves(position.units, orders);
+export function executeCombat(position, orders, encircled = new Set()) {
+  const { successfulMoves, dislodgedUnits } = resolveMoves(position.units, orders, encircled);
   const units = { ...position.units };
   const regionOwners = { ...position.regionOwners };
 
@@ -21,10 +22,20 @@ export function executeTurn(position, orders) {
       if (seaProvinces.has(from) && coastalProvinces.has(to)) unit.entrySea = from;
       else if (coastalProvinces.has(from) && seaProvinces.has(to)) delete unit.entrySea;
     }
+    if (encircled.has(from) && position.regionOwners[to] !== unit.color) {
+      unit.breakthroughTurn = position.turn + 1;
+    }
     units[to] = unit;
     if (!seaProvinces.has(to) && !uselessProvinces.has(to)) regionOwners[to] = unit.color;
   }
 
-  const retreatLog = applyRetreats(units, regionOwners, dislodgedUnits);
-  return { position: { units, regionOwners, turn: position.turn + 1 }, retreatLog };
+  const next = { units, regionOwners, turn: position.turn + 1 };
+  const arrivals = new Set(Object.values(successfulMoves));
+  return { position: next, retreats: planRetreats(next, dislodgedUnits, position.regionOwners, arrivals) };
+}
+
+/** Рассчитывает бой и отступления для позиции без подкреплений. */
+export function executeTurn(position, orders, encircled = new Set()) {
+  const combat = executeCombat(position, orders, encircled);
+  return { position: combat.position, ...applyRetreats(combat.position, combat.retreats) };
 }
