@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, gameReducer, hasOverLimit } from '../src/game/state/gameReducer.js';
 import { executeTurn } from '../src/game/rules/executeTurn.js';
+import { countForCountry } from '../src/game/rules/position.js';
 import { getLegalMoves } from '../src/game/rules/movement.js';
 
 const red = '#e74c3c';
@@ -70,4 +71,45 @@ test('одновременные перемещения по циклу из т�
   const position = { ...initial(), units: { mos: army(red), war: army(red), ukr: army(red) } };
   const result = executeTurn(position, { mos: move('war'), war: move('ukr'), ukr: move('mos') });
   assert.deepEqual(Object.keys(result.position.units), ['war', 'ukr', 'mos']);
+});
+test('локальный ход уменьшает лимит на три хода после гибели пешки и откатывается', () => {
+  const state = {
+    ...createGame(),
+    position: { ...initial(), regionOwners: { ...initial().regionOwners, rum: red, gal: red },
+      units: { mos: army(red), war: army(red), ukr: army(green) } },
+    orders: { mos: move('ukr'), war: move('ukr') },
+  };
+  let next = play(state, ['advance']);
+  assert.equal(countForCountry(next.position, green).centers, 3);
+  assert.equal(countForCountry(next.position, green).limit, 2);
+  assert.deepEqual(play(next, ['undo']).position, state.position);
+  for (let turn = 3; turn <= 5; turn++) {
+    next = play(next, ['province', 'ukr'], ['order', 'hold'], ['advance']);
+    assert.equal(next.position.turn, turn);
+    assert.equal(countForCountry(next.position, green).limit, turn < 5 ? 2 : 3);
+  }
+});
+
+test('локальное переоборудование завершается вторым ходом без дополнительных приказов', () => {
+  const state = { ...createGame(), position: { ...initial(), units: { stp: army(red) } } };
+  const active = play(state, ['province', 'stp'], ['conversion', 'stp'], ['advance']);
+  assert.equal(active.position.units.stp.conversion.completesAt, 3);
+  assert.deepEqual(play(active, ['advance']).position.units.stp, fleet(red));
+});
+
+test('из CON есть выходы в AEG и BLA, а из DEN только в BAL и HEL', () => {
+  for (const entrySea of ['bla', 'aeg']) {
+    assert.deepEqual(getLegalMoves('con', { ...fleet(red), entrySea }).toSorted(), ['aeg', 'bla']);
+  }
+  for (const entrySea of ['nth', 'hel', 'bal']) {
+    assert.deepEqual(getLegalMoves('den', { ...fleet(red), entrySea }).toSorted(), ['bal', 'hel']);
+  }
+  assert.deepEqual(getLegalMoves('stp', { ...fleet(red), entrySea: 'nwg' }), ['nwg']);
+  const initialPosition = { ...initial(), units: { nth: fleet(red) } };
+  const arrived = executeTurn(initialPosition, { nth: move('den') }).position;
+  assert.equal(arrived.units.den.entrySea, 'nth');
+  const blocked = executeTurn(arrived, { den: move('nth') }).position;
+  assert.deepEqual(blocked.units, arrived.units);
+  const crossed = executeTurn(arrived, { den: move('bal') }).position;
+  assert.deepEqual(crossed.units, { bal: fleet(red) });
 });

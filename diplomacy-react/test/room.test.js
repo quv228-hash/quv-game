@@ -85,3 +85,27 @@ test('ведущий перекрашивает территории, а нов�
   assert.equal(reason(green), null);
   assert.ok(joinRoom(room, room.code, green));
 });
+
+test('ведущий меняет страну до первого хода, а переоборудование доступно своим прибрежным юнитам', () => {
+  const austria = '#f39c12';
+  const { room, token: host } = createRoom(2, red);
+  const guest = joinRoom(room, room.code, green);
+  const action = (token, kind, value) => act(room, token, { kind, value, turn: room.position.turn });
+  assert.throws(() => action(guest, 'host-country', austria), /только ведущий/);
+  assert.throws(() => action(host, 'host-country', green), /недоступна/);
+  action(host, 'placement', { id: 'mos', type: 'army' });
+  assert.throws(() => action(host, 'conversion', 'mos'), /побережье/);
+  action(host, 'host-country', austria);
+  assert.equal(readRoom(room, host).color, austria);
+  assert.equal(room.position.units.mos.color, red);
+  action(host, 'placement', { id: 'tri', type: 'army' });
+  assert.throws(() => action(guest, 'conversion', 'tri'), /только свой юнит/);
+  action(host, 'conversion', 'tri');
+  assert.equal(readRoom(room, host).orders.tri.type, 'C');
+  assert.equal(readRoom(room, guest).orders.tri, undefined);
+  action(host, 'ready');
+  action(guest, 'ready');
+  assert.equal(room.position.units.tri.conversion.completesAt, 3);
+  assert.throws(() => action(host, 'host-country', red), /до завершения первого хода/);
+  assert.throws(() => action(host, 'conversion', 'tri'), /уже переоборудуется/);
+});
